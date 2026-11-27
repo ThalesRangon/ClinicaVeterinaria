@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Agendamentos — Clínica Veterinária</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f5f7f7; color: #1e2926; }
+    .topbar { background-color: #164e45; }
+    .soft-card { border: 1px solid #dfe7e4; border-radius: 14px; }
+    .form-control:focus, .form-select:focus {
+      border-color: #2b7a6b;
+      box-shadow: 0 0 0 0.2rem rgba(43, 122, 107, 0.14);
+    }
+    .btn, .form-control, .form-select { transition: all 0.16s ease; }
+    .btn-success { background-color: #1f6f60; border-color: #1f6f60; }
+    .btn-success:hover { background-color: #17574b; border-color: #17574b; }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .cal-head {
+      text-align: center;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #6c757d;
+      padding: 4px 0;
+    }
+    .cal-day {
+      border: 1px solid #d5e5dc;
+      border-radius: 8px;
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 0.85rem;
+      line-height: 1.2;
+      transition: all 0.15s ease;
+    }
+    .cal-day.dia-livre {
+      background-color: #e8f5ee;
+      color: #164e45;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .cal-day.dia-livre:hover {
+      background-color: #d2ece0;
+      border-color: #2a7b6f;
+    }
+    .cal-day.dia-selecionado {
+      background-color: #1f6f60;
+      color: #fff;
+      border-color: #1f6f60;
+      font-weight: 600;
+    }
+    .cal-day.bloqueado {
+      background-color: #e9ecef;
+      color: #868e96;
+      border-color: #dee2e6;
+      cursor: not-allowed;
+    }
+    .legenda-box {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-dark topbar px-4 py-3 shadow-sm">
+    <span class="navbar-brand mb-0 fs-6">Atendimento: <strong><%= usuario %></strong></span>
+    <div class="d-flex gap-2">
+      <a href="/painel" class="btn btn-outline-light btn-sm rounded-2">Painel</a>
+      <a href="/logout" class="btn btn-danger btn-sm rounded-2">Sair</a>
+    </div>
+  </nav>
+
+  <div class="container py-4" style="max-width: 1120px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h3 class="fw-bold mb-0">Gerenciamento de Agendamentos</h3>
+      <span class="small text-secondary"><%= agendamentos.length %> consulta(s)</span>
+    </div>
+
+    <% if (msg) { %>
+      <div class="alert alert-success py-2 px-3 small rounded-3 shadow-sm"><%= msg %></div>
+    <% } %>
+
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <div class="card soft-card bg-white p-3 p-md-4 shadow-sm h-100">
+          <h6 class="fw-semibold mb-3">
+            <%= agendamentoEdicao ? 'Editar Agendamento #' + agendamentoEdicao.agendamento_id : 'Novo Agendamento (07:30 às 19:30)' %>
+          </h6>
+          <form method="POST" action="/agendamentos" id="formAgendamento" class="row g-3">
+            <input type="hidden" name="id" value="<%= agendamentoEdicao ? agendamentoEdicao.agendamento_id : '' %>">
+
+            <div class="col-12">
+              <label class="form-label small fw-medium">Pet e Tutor</label>
+              <select name="pet_id" class="form-select" required>
+                <option value="">Selecione o pet e o tutor...</option>
+                <% pets.forEach(p => { %>
+                  <option
+                    value="<%= p.id %>"
+                    <%= agendamentoEdicao && Number(agendamentoEdicao.pet_id) === Number(p.id) ? 'selected' : '' %>
+                  >
+                    <%= p.pet_nome %> — <%= p.especie %> (Tutor: <%= p.tutor_nome %>)
+                  </option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-medium">Data e Hora (07:30 às 19:30)</label>
+              <input
+                type="datetime-local"
+                name="data_agendamento"
+                id="inputDataHora"
+                class="form-control"
+                required
+                value="<%= agendamentoEdicao ? agendamentoEdicao.dataInput : '' %>"
+              >
+              <div id="avisoHorario" class="form-text text-danger d-none">
+                Escolha um horário entre 07:30 e 19:30.
+              </div>
+            </div>
+
+            <div class="col-12 d-flex gap-2">
+              <button type="submit" class="btn btn-success px-4 rounded-2">
+                <%= agendamentoEdicao ? 'Salvar alterações' : 'Agendar' %>
+              </button>
+              <% if (agendamentoEdicao) { %>
+                <a href="/agendamentos" class="btn btn-outline-secondary rounded-2">Cancelar edição</a>
+              <% } %>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="card soft-card bg-white p-3 p-md-4 shadow-sm h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-semibold mb-0">Calendário de Dias</h6>
+            <div class="d-flex align-items-center gap-1">
+              <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-2" id="mesAnterior">&lt;</button>
+              <span id="tituloMes" class="small fw-semibold px-2 text-capitalize"></span>
+              <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-2" id="proximoMes">&gt;</button>
+            </div>
+          </div>
+
+          <div class="mb-2 small text-secondary">
+            <span class="legenda-box" style="background:#e8f5ee; border:1px solid #8ec5a8;"></span>Dia livre
+            <span class="legenda-box ms-2" style="background:#e9ecef; border:1px solid #ced4da;"></span>Domingo / Feriado BR
+          </div>
+
+          <div class="cal-grid mb-1">
+            <div class="cal-head">Dom</div>
+            <div class="cal-head">Seg</div>
+            <div class="cal-head">Ter</div>
+            <div class="cal-head">Qua</div>
+            <div class="cal-head">Qui</div>
+            <div class="cal-head">Sex</div>
+            <div class="cal-head">Sáb</div>
+          </div>
+          <div id="gradeCalendario" class="cal-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card soft-card bg-white shadow-sm overflow-hidden">
+      <table class="table table-hover mb-0 align-middle">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Data e Hora</th>
+            <th>Pet</th>
+            <th>Tutor</th>
+            <th>Reagendar Rápido</th>
+            <th class="text-end pe-3">Editar</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (agendamentos.length === 0) { %>
+            <tr>
+              <td colspan="5" class="text-center py-4 text-secondary small">Nenhum agendamento registrado.</td>
+            </tr>
+          <% } %>
+          <% agendamentos.forEach(ag => { %>
+            <tr>
+              <td class="ps-3 fw-semibold text-nowrap"><%= ag.dataBr %></td>
+              <td>
+                <div class="fw-medium"><%= ag.pet_nome %></div>
+                <div class="small text-secondary"><%= ag.especie %></div>
+              </td>
+              <td>
+                <div class="fw-medium"><%= ag.tutor_nome %></div>
+                <div class="small text-secondary">
+                  CPF: <%= ag.tutor_cpf_mascarado %> • Tel: <%= ag.tutor_telefone %>
+                </div>
+              </td>
+              <td>
+                <form method="POST" action="/agendamentos/atualizar" class="d-flex gap-1 form-reagendar">
+                  <input type="hidden" name="agendamento_id" value="<%= ag.agendamento_id %>">
+                  <input type="datetime-local" name="nova_data" class="form-control form-control-sm" value="<%= ag.dataInput %>" required>
+                  <button type="submit" class="btn btn-outline-success btn-sm rounded-2">Salvar</button>
+                </form>
+              </td>
+              <td class="text-end pe-3">
+                <a href="/agendamentos?editar=<%= ag.agendamento_id %>" class="btn btn-outline-dark btn-sm rounded-2 px-3">Editar</a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const inputDataHora = document.getElementById('inputDataHora');
+    const avisoHorario = document.getElementById('avisoHorario');
+    const gradeCalendario = document.getElementById('gradeCalendario');
+    const tituloMes = document.getElementById('tituloMes');
+
+    function dentroDaFaixa(valor) {
+      const match = (valor || '').match(/T(\d{2}):(\d{2})/);
+      if (!match) return false;
+      const mins = Number(match[1]) * 60 + Number(match[2]);
+      return mins >= (7 * 60 + 30) && mins <= (19 * 60 + 30);
+    }
+
+    function validarCampoData(campo, avisoEl) {
+      if (!campo.value) return true;
+      const ok = dentroDaFaixa(campo.value);
+      if (avisoEl) avisoEl.classList.toggle('d-none', ok);
+      campo.setCustomValidity(ok ? '' : 'O horário deve ficar entre 07:30 e 19:30.');
+      return ok;
+    }
+
+    inputDataHora.addEventListener('change', () => validarCampoData(inputDataHora, avisoHorario));
+    document.getElementById('formAgendamento').addEventListener('submit', (e) => {
+      if (!validarCampoData(inputDataHora, avisoHorario)) {
+        e.preventDefault();
+        inputDataHora.reportValidity();
+      }
+    });
+
+    document.querySelectorAll('.form-reagendar').forEach(form => {
+      const campo = form.querySelector('input[name="nova_data"]');
+      campo.addEventListener('change', () => validarCampoData(campo, null));
+      form.addEventListener('submit', (e) => {
+        if (!validarCampoData(campo, null)) {
+          e.preventDefault();
+          campo.reportValidity();
+        }
+      });
+    });
+
+    function pascoaData(ano) {
+      const a = ano % 19;
+      const b = Math.floor(ano / 100);
+      const c = ano % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const mes = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+      const dia = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(ano, mes, dia);
+    }
+
+    function chaveData(ano, mes0, dia) {
+      return `${ano}-${String(mes0 + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+    }
+
+    function feriadosBrasil(ano) {
+      const set = new Set([
+        `${ano}-01-01`,
+        `${ano}-04-21`,
+        `${ano}-05-01`,
+        `${ano}-09-07`,
+        `${ano}-10-12`,
+        `${ano}-11-02`,
+        `${ano}-11-15`,
+        `${ano}-11-20`,
+        `${ano}-12-25`
+      ]);
+      const pascoa = pascoaData(ano);
+      const deslocar = (dias) => {
+        const d = new Date(pascoa);
+        d.setDate(d.getDate() + dias);
+        set.add(chaveData(d.getFullYear(), d.getMonth(), d.getDate()));
+      };
+      deslocar(-47);
+      deslocar(-2);
+      deslocar(60);
+      return set;
+    }
+
+    let dataBase = new Date();
+    if (inputDataHora.value) {
+      const inicial = new Date(inputDataHora.value);
+      if (!Number.isNaN(inicial.getTime())) dataBase = inicial;
+    }
+
+    let anoAtual = dataBase.getFullYear();
+    let mesAtual = dataBase.getMonth();
+
+    function renderizarCalendario() {
+      gradeCalendario.innerHTML = '';
+      const primeiroDia = new Date(anoAtual, mesAtual, 1);
+      const ultimoDia = new Date(anoAtual, mesAtual + 1, 0);
+      const feriados = feriadosBrasil(anoAtual);
+      const dataSelecionada = (inputDataHora.value || '').slice(0, 10);
+
+      tituloMes.textContent = primeiroDia.toLocaleDateString('pt-BR', {
+        month: 'long',
+        year: 'numeric'
+      });
+
+      for (let i = 0; i < primeiroDia.getDay(); i++) {
+        gradeCalendario.appendChild(document.createElement('div'));
+      }
+
+      for (let dia = 1; dia <= ultimoDia.getDate(); dia++) {
+        const dataObj = new Date(anoAtual, mesAtual, dia);
+        const chave = chaveData(anoAtual, mesAtual, dia);
+        const ehDomingo = dataObj.getDay() === 0;
+        const ehFeriado = feriados.has(chave);
+        const bloqueado = ehDomingo || ehFeriado;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = String(dia);
+        btn.className = 'cal-day';
+
+        if (bloqueado) {
+          btn.classList.add('bloqueado');
+          btn.disabled = true;
+          btn.title = ehFeriado ? 'Feriado nacional (Brasil)' : 'Domingo';
+        } else {
+          btn.classList.add('dia-livre');
+          if (chave === dataSelecionada) btn.classList.add('dia-selecionado');
+          btn.title = 'Dia livre — clique para selecionar';
+          btn.addEventListener('click', () => {
+            const horaAtual = (inputDataHora.value || '').slice(11, 16);
+            const horaUsada = dentroDaFaixa(`2026-01-01T${horaAtual}`) ? horaAtual : '08:00';
+            inputDataHora.value = `${chave}T${horaUsada}`;
+            validarCampoData(inputDataHora, avisoHorario);
+            renderizarCalendario();
+          });
+        }
+
+        gradeCalendario.appendChild(btn);
+      }
+    }
+
+    document.getElementById('mesAnterior').addEventListener('click', () => {
+      mesAtual--;
+      if (mesAtual < 0) { mesAtual = 11; anoAtual--; }
+      renderizarCalendario();
+    });
+
+    document.getElementById('proximoMes').addEventListener('click', () => {
+      mesAtual++;
+      if (mesAtual > 11) { mesAtual = 0; anoAtual++; }
+      renderizarCalendario();
+    });
+
+    renderizarCalendario();
+  </script>
+</body>
+</html>

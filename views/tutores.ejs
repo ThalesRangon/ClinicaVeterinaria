@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Tutores — Clínica Veterinária</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f5f7f7; color: #1e2926; }
+    .topbar { background-color: #164e45; }
+    .soft-card {
+      border: 1px solid #dfe7e4;
+      border-radius: 14px;
+      transition: box-shadow 0.18s ease;
+    }
+    .form-control:focus {
+      border-color: #2b7a6b;
+      box-shadow: 0 0 0 0.2rem rgba(43, 122, 107, 0.14);
+    }
+    .btn, .form-control { transition: all 0.16s ease; }
+    .btn-success { background-color: #1f6f60; border-color: #1f6f60; }
+    .btn-success:hover { background-color: #17574b; border-color: #17574b; }
+    tbody tr { transition: background-color 0.15s ease; }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-dark topbar px-4 py-3 shadow-sm">
+    <span class="navbar-brand mb-0 fs-6">Atendimento: <strong><%= usuario %></strong></span>
+    <div class="d-flex gap-2">
+      <a href="/painel" class="btn btn-outline-light btn-sm rounded-2">Painel</a>
+      <a href="/logout" class="btn btn-danger btn-sm rounded-2">Sair</a>
+    </div>
+  </nav>
+
+  <div class="container py-4" style="max-width: 1040px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h3 class="fw-bold mb-0">Gerenciamento de Tutores</h3>
+      <span class="small text-secondary"><%= tutores.length %> registro(s)</span>
+    </div>
+
+    <% if (msg) { %>
+      <div class="alert alert-success py-2 px-3 small rounded-3 shadow-sm"><%= msg %></div>
+    <% } %>
+
+    <div class="card soft-card bg-white p-3 p-md-4 mb-3 shadow-sm" id="blocoFormTutor">
+      <h6 class="fw-semibold mb-3">
+        <%= tutorEdicao ? 'Editando Tutor #' + tutorEdicao.id + ' (' + tutorEdicao.nome + ')' : 'Cadastrar Novo Tutor' %>
+      </h6>
+      <form method="POST" action="/tutores" class="row g-2 align-items-center">
+        <input type="hidden" name="id" value="<%= tutorEdicao ? tutorEdicao.id : '' %>">
+
+        <div class="col-md-4">
+          <input
+            type="text"
+            name="nome"
+            class="form-control"
+            required
+            placeholder="Nome completo"
+            value="<%= tutorEdicao ? tutorEdicao.nome : '' %>"
+          >
+        </div>
+
+        <div class="col-md-3">
+          <input
+            type="text"
+            name="cpf"
+            class="form-control"
+            <%= tutorEdicao ? '' : 'required' %>
+            placeholder="<%= tutorEdicao ? 'Novo CPF (opcional)' : 'CPF' %>"
+          >
+        </div>
+
+        <div class="col-md-3">
+          <input
+            type="text"
+            name="telefone"
+            class="form-control"
+            required
+            placeholder="(11) 99999-9999"
+            value="<%= tutorEdicao ? tutorEdicao.telefone : '' %>"
+          >
+        </div>
+
+        <div class="col-md-2 d-flex gap-1">
+          <button type="submit" class="btn btn-success w-100 rounded-2">
+            <%= tutorEdicao ? 'Salvar' : 'Cadastrar' %>
+          </button>
+          <% if (tutorEdicao) { %>
+            <a href="/tutores" class="btn btn-outline-secondary rounded-2">Cancelar</a>
+          <% } %>
+        </div>
+      </form>
+    </div>
+
+    <div class="card soft-card bg-white p-3 mb-3 shadow-sm">
+      <form method="GET" action="/tutores" class="d-flex gap-2">
+        <input type="text" name="busca" class="form-control" placeholder="Buscar tutor por nome ou telefone..." value="<%= busca %>">
+        <button type="submit" class="btn btn-dark px-4 rounded-2">Buscar</button>
+        <% if (busca) { %>
+          <a href="/tutores" class="btn btn-outline-secondary rounded-2">Limpar</a>
+        <% } %>
+      </form>
+    </div>
+
+    <div class="card soft-card bg-white shadow-sm overflow-hidden">
+      <table class="table table-hover mb-0 align-middle">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">#</th>
+            <th>Nome</th>
+            <th>CPF</th>
+            <th>Telefone</th>
+            <th class="text-end pe-3">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (tutores.length === 0) { %>
+            <tr>
+              <td colspan="5" class="text-center py-4 text-secondary small">Nenhum tutor encontrado.</td>
+            </tr>
+          <% } %>
+          <% tutores.forEach(t => { %>
+            <tr>
+              <td class="ps-3 text-secondary"><%= t.id %></td>
+              <td class="fw-medium"><%= t.nome %></td>
+              <td class="text-secondary"><%= t.cpf_mascarado %></td>
+              <td><%= t.telefone %></td>
+              <td class="text-end pe-3">
+                <a href="/tutores?editar=<%= t.id %>" class="btn btn-outline-dark btn-sm rounded-2 px-3">Editar</a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <% if (tutorEdicao) { %>
+  <script>
+    document.getElementById('blocoFormTutor')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  </script>
+  <% } %>
+</body>
+</html>
